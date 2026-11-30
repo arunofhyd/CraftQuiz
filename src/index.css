@@ -2,6 +2,7 @@
 
 :root {
   --bg-paper: #fbf8f1;
+  --bg-dot: #d8d0c0;
   --bg-card: #ffffff;
   --bg-subtle: #f3ede0;
   --ink: #1e1b18;
@@ -19,6 +20,19 @@
   --radius-pill: 999px;
 }
 
+[data-theme='dark'] {
+  --bg-paper: #161412;
+  --bg-dot: #2b2622;
+  --bg-card: #221f1c;
+  --bg-subtle: #2e2924;
+  --ink: #f7f3eb;
+  --ink-muted: #b0a89f;
+  --border: #f7f3eb;
+  --shadow-hard: 4px 4px 0px #000000;
+  --shadow-hard-sm: 2px 2px 0px #000000;
+  --shadow-hard-lg: 6px 6px 0px #000000;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -27,7 +41,7 @@ body {
   margin: 0;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-paper);
-  background-image: radial-gradient(#d8d0c0 1.2px, transparent 1.2px);
+  background-image: radial-gradient(var(--bg-dot) 1.2px, transparent 1.2px);
   background-size: 22px 22px;
   color: var(--ink);
   min-height: 100vh;

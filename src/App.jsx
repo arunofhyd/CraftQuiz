@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Plus, Play, Pencil, Trash2, ArrowRight, Radio } from 'lucide-react';
+import { Sparkles, Plus, Play, Pencil, Trash2, ArrowRight, Radio, Moon, Sun } from 'lucide-react';
 import { isFirebaseConfigured } from './lib/firebase';
 import { listQuizzes, deleteQuiz, createSession, joinSession } from './lib/quizStore';
 import QuizCreator from './components/QuizCreator';
@@ -16,6 +16,12 @@ export default function App() {
   const [playerId, setPlayerId] = useState(null);
   const [joinError, setJoinError] = useState('');
   const [joining, setJoining] = useState(false);
+  const [dark, setDark] = useState(() => localStorage.getItem('craftquiz_theme') === 'dark');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    localStorage.setItem('craftquiz_theme', dark ? 'dark' : 'light');
+  }, [dark]);
 
   const refreshQuizzes = async () => {
     const items = await listQuizzes();
@@ -94,13 +100,24 @@ export default function App() {
           </span>
         </div>
 
-        <span
-          className="craft-badge"
-          style={{ background: isFirebaseConfigured ? '#dcfce7' : '#fff6d6' }}
-        >
-          <Radio size={14} />
-          {isFirebaseConfigured ? 'Firebase Live' : 'Local Studio Mode'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            className="craft-btn"
+            style={{ padding: '6px 12px', fontSize: '0.85rem', background: 'var(--bg-card)', color: 'var(--ink)' }}
+            onClick={() => setDark((d) => !d)}
+            title="Toggle dark theme"
+          >
+            {dark ? <Sun size={15} /> : <Moon size={15} />}
+            {dark ? 'Light' : 'Dark'}
+          </button>
+          <span
+            className="craft-badge"
+            style={{ background: isFirebaseConfigured ? '#dcfce7' : '#fff6d6', color: '#1e1b18' }}
+          >
+            <Radio size={14} />
+            {isFirebaseConfigured ? 'Firebase Live' : 'Local Studio Mode'}
+          </span>
+        </div>
       </header>
 
       {view === 'home' && (
@@ -162,7 +179,7 @@ export default function App() {
                 </span>
                 <h2 style={{ margin: '6px 0 10px', fontSize: '1.6rem' }}>Build a tactile quiz</h2>
                 <p style={{ color: 'var(--ink-muted)', margin: 0, lineHeight: 1.5 }}>
-                  Add images, audio clips, or videos to any question. Host live with instant leaderboards—no Slido crashes.
+                  Add images, audio clips, or videos to any question. Host live with instant leaderboards.
                 </p>
               </div>
               <button
@@ -255,6 +272,26 @@ export default function App() {
       {view === 'play' && (
         <PlayerView roomCode={roomCode} playerId={playerId} onExit={() => setView('home')} />
       )}
+
+      <footer
+        style={{
+          maxWidth: '960px',
+          margin: '48px auto 0',
+          paddingTop: '18px',
+          borderTop: '2px dashed var(--bg-dot)',
+          textAlign: 'center',
+          fontSize: '0.88rem',
+          color: 'var(--ink-muted)',
+        }}
+      >
+        Built by <strong>Arun Thomas</strong> •{' '}
+        <a
+          href="mailto:arunthomashyd@gmail.com"
+          style={{ color: 'var(--ink)', fontWeight: 600, textDecoration: 'underline' }}
+        >
+          arunthomashyd@gmail.com
+        </a>
+      </footer>
     </div>
   );
 }

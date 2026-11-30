@@ -71,6 +71,35 @@ export function generateRoomCode() {
   return code;
 }
 
+async function compressImage(file, maxDim = 1200, maxBytes = 650 * 1024) {
+  const img = await new Promise((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Failed to load image for compression'));
+    el.src = URL.createObjectURL(file);
+  });
+
+  let { width, height } = img;
+  if (width > maxDim || height > maxDim) {
+    const scale = Math.min(maxDim / width, maxDim / height);
+    width = Math.round(width * scale);
+    height = Math.round(height * scale);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, width, height);
+  URL.revokeObjectURL(img.src);
+
+  for (const quality of [0.82, 0.65, 0.5, 0.35]) {
+    const dataUrl = canvas.toDataURL('image/webp', quality);
+    if (dataUrl.length * 0.75 <= maxBytes) return dataUrl;
+  }
+  return canvas.toDataURL('image/jpeg', 0.4);
+}
+
 export async function uploadMedia(file) {
   if (!file) return null;
   const kind = file.type.startsWith('image/')
@@ -83,10 +112,16 @@ export async function uploadMedia(file) {
 
   if (!kind) throw new Error('Unsupported file type. Use image, audio, or video.');
 
-  // Convert to Data URL so it works without Firebase Storage (Blaze plan)
+  // Auto-compress images so they fit comfortably in Firestore
+  if (kind === 'image') {
+    const url = await compressImage(file);
+    return { type: 'image', url, name: file.name };
+  }
+
+  // Convert audio/video to Data URL so it works without Firebase Storage (Blaze plan)
   if (isFirebaseConfigured && file.size > 700 * 1024) {
     throw new Error(
-      'File is over 700 KB (Firestore limit without Storage). Use a smaller file or paste a media URL instead.'
+      'Audio/Video file is over 700 KB (Firestore limit without Storage). Use a smaller clip.'
     );
   }
 
