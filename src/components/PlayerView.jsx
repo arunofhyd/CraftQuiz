@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { LogOut, CheckCircle2, XCircle, Sparkles, Clock } from 'lucide-react';
-import { subscribeSession, submitAnswer, sendReaction } from '../lib/quizStore';
+import { subscribeSession, submitAnswer } from '../lib/quizStore';
 import MediaBlock from './MediaBlock';
 import Leaderboard from './Leaderboard';
+import { FloatingReactions, ReactionBar } from './Reactions';
 
-const OPTION_COLORS = ['#ff5d47', '#ffb800', '#2ec486', '#3a86ff'];
-const REACTIONS = ['🔥', '👏', '😂', '🤯'];
+const OPTION_COLORS = ['#ff5d47', '#ffb800', '#2ec486', '#3a86ff', '#8b5cf6', '#ec4899'];
 
 export default function PlayerView({ roomCode, playerId, onExit }) {
   const [session, setSession] = useState(null);
   const [now, setNow] = useState(Date.now());
-  const [lastReactAt, setLastReactAt] = useState(0);
 
   useEffect(() => {
     const unsub = subscribeSession(roomCode, setSession);
@@ -45,15 +44,9 @@ export default function PlayerView({ roomCode, playerId, onExit }) {
     submitAnswer(session.code, playerId, qIndex, optIdx, elapsed);
   };
 
-  const handleReact = (emoji) => {
-    const t = Date.now();
-    if (t - lastReactAt < 500) return;
-    setLastReactAt(t);
-    sendReaction(session.code, emoji, me?.name);
-  };
-
   return (
     <div style={{ maxWidth: '620px', margin: '0 auto', paddingBottom: '60px' }}>
+      <FloatingReactions reactions={session.reactions} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
         <span className="craft-badge" style={{ background: 'var(--bg-card)', color: 'var(--ink)' }}>
           {me?.name || 'Player'} • {me?.score || 0} pts
@@ -156,36 +149,7 @@ export default function PlayerView({ roomCode, playerId, onExit }) {
         </div>
       )}
 
-      <div
-        className="craft-card-sm"
-        style={{
-          marginTop: '16px',
-          padding: '10px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '10px',
-          flexWrap: 'wrap',
-        }}
-      >
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink-muted)' }}>React live:</span>
-        {REACTIONS.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            className="craft-btn"
-            onClick={() => handleReact(emoji)}
-            style={{
-              padding: '6px 12px',
-              fontSize: '1.25rem',
-              background: 'var(--bg-subtle)',
-              borderRadius: '12px',
-            }}
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
+      <ReactionBar roomCode={session.code} senderName={me?.name} />
     </div>
   );
 }

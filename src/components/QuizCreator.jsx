@@ -269,8 +269,9 @@ export default function QuizCreator({ initialQuiz = null, onSaved, onCancel }) {
                       gap: '8px',
                       padding: '6px 10px',
                       borderRadius: '12px',
-                      border: '2px solid #1e1b18',
-                      background: isCorrect ? '#dcfce7' : '#fff',
+                      border: '2px solid var(--border)',
+                      background: isCorrect ? '#dcfce7' : 'var(--bg-paper)',
+                      color: isCorrect ? '#1e1b18' : 'var(--ink)',
                     }}
                   >
                     <button
@@ -296,15 +297,59 @@ export default function QuizCreator({ initialQuiz = null, onSaved, onCancel }) {
                         border: 'none',
                         outline: 'none',
                         background: 'transparent',
+                        color: 'inherit',
                         width: '100%',
                         fontSize: '0.95rem',
                         fontWeight: 500,
                       }}
                     />
+                    {q.options.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextOpts = q.options.filter((_, idx) => idx !== optIdx);
+                          const nextCorrect =
+                            q.correctIndex === optIdx
+                              ? 0
+                              : q.correctIndex > optIdx
+                                ? q.correctIndex - 1
+                                : q.correctIndex;
+                          updateQuestion(qIdx, { options: nextOpts, correctIndex: nextCorrect });
+                        }}
+                        title="Remove option"
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          cursor: 'pointer',
+                          padding: 0,
+                          display: 'flex',
+                          color: 'var(--ink-muted)',
+                        }}
+                      >
+                        <X size={16} />
+                      </button>
+                    )}
                   </div>
                 );
               })}
             </div>
+
+            {q.options.length < 6 && (
+              <button
+                type="button"
+                className="craft-btn"
+                onClick={() => updateQuestion(qIdx, { options: [...q.options, ''] })}
+                style={{
+                  marginTop: '10px',
+                  padding: '6px 12px',
+                  fontSize: '0.85rem',
+                  background: 'var(--bg-subtle)',
+                  color: 'var(--ink)',
+                }}
+              >
+                <Plus size={15} /> Add Option
+              </button>
+            )}
           </div>
         ))}
       </div>

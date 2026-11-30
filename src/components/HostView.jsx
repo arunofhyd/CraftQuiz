@@ -1,18 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Play, Users, Eye, ArrowRight, Trophy, Copy, Check, LogOut, Clock } from 'lucide-react';
 import { subscribeSession, updateSession, cleanupFinishedQuiz } from '../lib/quizStore';
 import MediaBlock from './MediaBlock';
 import Leaderboard from './Leaderboard';
+import { FloatingReactions, ReactionBar } from './Reactions';
 
-const OPTION_COLORS = ['#ff5d47', '#ffb800', '#2ec486', '#3a86ff'];
+const OPTION_COLORS = ['#ff5d47', '#ffb800', '#2ec486', '#3a86ff', '#8b5cf6', '#ec4899'];
 
 export default function HostView({ roomCode, onExit }) {
   const [session, setSession] = useState(null);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const [floating, setFloating] = useState([]);
-  const seenReactionsRef = useRef(new Set());
-  const mountedAtRef = useRef(Date.now());
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250);
@@ -23,30 +21,6 @@ export default function HostView({ roomCode, onExit }) {
     const unsub = subscribeSession(roomCode, setSession);
     return () => unsub && unsub();
   }, [roomCode]);
-
-  useEffect(() => {
-    const reactions = session?.reactions;
-    if (!reactions) return;
-    const fresh = [];
-    Object.entries(reactions).forEach(([id, item]) => {
-      if (seenReactionsRef.current.has(id)) return;
-      seenReactionsRef.current.add(id);
-      if ((item.at || 0) >= mountedAtRef.current - 4000) {
-        fresh.push({
-          id,
-          emoji: item.emoji,
-          sender: item.sender,
-          left: 12 + Math.random() * 76,
-        });
-      }
-    });
-    if (fresh.length === 0) return;
-    setFloating((prev) => [...prev, ...fresh]);
-    const ids = new Set(fresh.map((f) => f.id));
-    setTimeout(() => {
-      setFloating((prev) => prev.filter((f) => !ids.has(f.id)));
-    }, 2600);
-  }, [session?.reactions]);
 
   if (!session) {
     return (
@@ -85,14 +59,7 @@ export default function HostView({ roomCode, onExit }) {
 
   return (
     <div style={{ maxWidth: '880px', margin: '0 auto', paddingBottom: '60px' }}>
-      {floating.map((item) => (
-        <div key={item.id} className="floating-reaction" style={{ left: `${item.left}%` }}>
-          <span style={{ fontSize: '2.3rem', lineHeight: 1 }}>{item.emoji}</span>
-          <span className="craft-badge" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
-            {item.sender}
-          </span>
-        </div>
-      ))}
+      <FloatingReactions reactions={session.reactions} />
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -278,6 +245,8 @@ export default function HostView({ roomCode, onExit }) {
           <Leaderboard players={session.players} />
         </div>
       )}
+
+      <ReactionBar roomCode={session.code} senderName="Host" />
     </div>
   );
 }
