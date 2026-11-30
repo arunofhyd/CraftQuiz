@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Plus, Play, Pencil, Trash2, ArrowRight, Radio, Moon, Sun } from 'lucide-react';
-import { isFirebaseConfigured } from './lib/firebase';
+import { Sparkles, Plus, Play, Pencil, Trash2, ArrowRight, Moon, Sun } from 'lucide-react';
 import { listQuizzes, deleteQuiz, createSession, joinSession } from './lib/quizStore';
 import QuizCreator from './components/QuizCreator';
 import HostView from './components/HostView';
@@ -100,24 +99,15 @@ export default function App() {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            className="craft-btn"
-            style={{ padding: '6px 12px', fontSize: '0.85rem', background: 'var(--bg-card)', color: 'var(--ink)' }}
-            onClick={() => setDark((d) => !d)}
-            title="Toggle dark theme"
-          >
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-            {dark ? 'Light' : 'Dark'}
-          </button>
-          <span
-            className="craft-badge"
-            style={{ background: isFirebaseConfigured ? '#dcfce7' : '#fff6d6', color: '#1e1b18' }}
-          >
-            <Radio size={14} />
-            {isFirebaseConfigured ? 'Firebase Live' : 'Local Studio Mode'}
-          </span>
-        </div>
+        <button
+          className="craft-btn"
+          style={{ padding: '6px 12px', fontSize: '0.85rem', background: 'var(--bg-card)', color: 'var(--ink)' }}
+          onClick={() => setDark((d) => !d)}
+          title="Toggle dark theme"
+        >
+          {dark ? <Sun size={15} /> : <Moon size={15} />}
+          {dark ? 'Light' : 'Dark'}
+        </button>
       </header>
 
       {view === 'home' && (
@@ -177,7 +167,7 @@ export default function App() {
                 <span className="craft-badge" style={{ background: 'var(--accent-coral)', color: '#fff', marginBottom: '10px' }}>
                   Host Studio
                 </span>
-                <h2 style={{ margin: '6px 0 10px', fontSize: '1.6rem' }}>Build a tactile quiz</h2>
+                <h2 style={{ margin: '6px 0 10px', fontSize: '1.6rem' }}>Build a live quiz</h2>
                 <p style={{ color: 'var(--ink-muted)', margin: 0, lineHeight: 1.5 }}>
                   Add images, audio clips, or videos to any question. Host live with instant leaderboards.
                 </p>

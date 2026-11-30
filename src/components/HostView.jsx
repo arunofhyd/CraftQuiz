@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Users, Eye, ArrowRight, Trophy, Copy, Check, LogOut } from 'lucide-react';
-import { subscribeSession, updateSession } from '../lib/quizStore';
+import { subscribeSession, updateSession, cleanupFinishedQuiz } from '../lib/quizStore';
 import MediaBlock from './MediaBlock';
 import Leaderboard from './Leaderboard';
 
@@ -12,11 +12,33 @@ export default function HostView({ roomCode, onExit }) {
 
   useEffect(() => {
     const unsub = subscribeSession(roomCode, setSession);
-    return () => unsub && unsub();
+    const handleExit = async () => {
+    if (session.status === 'finished') {
+      const ok = window.confirm(
+        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
+      );
+      if (!ok) return;
+      await cleanupFinishedQuiz(session.code, session.quizId);
+    }
+    onExit();
+  };
+
+  return () => unsub && unsub();
   }, [roomCode]);
 
   if (!session) {
-    return (
+    const handleExit = async () => {
+    if (session.status === 'finished') {
+      const ok = window.confirm(
+        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
+      );
+      if (!ok) return;
+      await cleanupFinishedQuiz(session.code, session.quizId);
+    }
+    onExit();
+  };
+
+  return (
       <div className="craft-card" style={{ maxWidth: 520, margin: '40px auto', padding: '32px', textAlign: 'center' }}>
         Loading room <strong>{roomCode}</strong>...
       </div>
@@ -39,6 +61,17 @@ export default function HostView({ roomCode, onExit }) {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleExit = async () => {
+    if (session.status === 'finished') {
+      const ok = window.confirm(
+        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
+      );
+      if (!ok) return;
+      await cleanupFinishedQuiz(session.code, session.quizId);
+    }
+    onExit();
+  };
+
   return (
     <div style={{ maxWidth: '880px', margin: '0 auto', paddingBottom: '60px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -51,7 +84,7 @@ export default function HostView({ roomCode, onExit }) {
             {copied ? 'Copied Link!' : 'Copy Join Link'}
           </button>
         </div>
-        <button className="craft-btn" style={{ padding: '8px 14px', background: 'var(--bg-card)', color: 'var(--ink)' }} onClick={onExit}>
+        <button className="craft-btn" style={{ padding: '8px 14px', background: 'var(--bg-card)', color: 'var(--ink)' }} onClick={handleExit}>
           <LogOut size={16} /> Exit Host
         </button>
       </div>
@@ -126,7 +159,18 @@ export default function HostView({ roomCode, onExit }) {
               const isCorrect = idx === question.correctIndex;
               const votes = players.filter((p) => p.answers?.[qIndex]?.optionIndex === idx).length;
               const dimmed = session.status === 'reveal' && !isCorrect;
-              return (
+              const handleExit = async () => {
+    if (session.status === 'finished') {
+      const ok = window.confirm(
+        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
+      );
+      if (!ok) return;
+      await cleanupFinishedQuiz(session.code, session.quizId);
+    }
+    onExit();
+  };
+
+  return (
                 <div
                   key={idx}
                   className="craft-card-sm"

@@ -110,6 +110,72 @@ async function compressImage(file, maxDim = 1200, maxBytes = 650 * 1024) {
   return canvas.toDataURL('image/jpeg', 0.4);
 }
 
+async function compressAudio(file, maxBytes = 650 * 1024) {
+  if (file.size <= maxBytes) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Failed to read audio file'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const arrayBuf = await file.arrayBuffer();
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  const decoded = await ctx.decodeAudioData(arrayBuf);
+  await ctx.close();
+
+  // Downmix to mono at 22050 Hz and re-encode via MediaRecorder (Opus/WebM)
+  const targetRate = 22050;
+  const offline = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offline.destination);
+  src.start(0);
+  const rendered = await offline.startRendering();
+
+  const playCtx = new AudioCtx({ sampleRate: targetRate });
+  const dest = playCtx.createMediaStreamDestination();
+  const playSrc = playCtx.createBufferSource();
+  playSrc.buffer = rendered;
+  playSrc.connect(dest);
+
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus'
+    : 'audio/webm';
+  const recorder = new MediaRecorder(dest.stream, {
+    mimeType,
+    audioBitsPerSecond: 32000,
+  });
+
+  const chunks = [];
+  const done = new Promise((resolve, reject) => {
+    recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType });
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Failed to encode compressed audio'));
+      reader.readAsDataURL(blob);
+    };
+    recorder.onerror = () => reject(new Error('Audio compression failed'));
+  });
+
+  recorder.start();
+  playSrc.start(0);
+  playSrc.onended = () => {
+    recorder.stop();
+    playCtx.close();
+  };
+
+  const dataUrl = await done;
+  if (dataUrl.length * 0.75 > maxBytes) {
+    throw new Error('Audio is still over 700 KB after compression. Try a shorter clip.');
+  }
+  return dataUrl;
+}
+
 export async function uploadMedia(file) {
   if (!file) return null;
   const kind = file.type.startsWith('image/')
@@ -122,16 +188,21 @@ export async function uploadMedia(file) {
 
   if (!kind) throw new Error('Unsupported file type. Use image, audio, or video.');
 
-  // Auto-compress images so they fit comfortably in Firestore
+  // Auto-compress images and audio so they fit comfortably in Firestore
   if (kind === 'image') {
     const url = await compressImage(file);
     return { type: 'image', url, name: file.name };
   }
 
-  // Convert audio/video to Data URL so it works without Firebase Storage (Blaze plan)
+  if (kind === 'audio') {
+    const url = await compressAudio(file);
+    return { type: 'audio', url, name: file.name };
+  }
+
+  // Video: check size limit (Firestore 1 MB doc limit without Storage)
   if (isFirebaseConfigured && file.size > 700 * 1024) {
     throw new Error(
-      'Audio/Video file is over 700 KB (Firestore limit without Storage). Use a smaller clip.'
+      'Video file is over 700 KB (Firestore limit without Storage). Use a smaller clip.'
     );
   }
 
@@ -285,6 +356,37 @@ export async function joinSession(code, playerName) {
   session.players[playerId] = player;
   writeLocal(LOCAL_SESSIONS_KEY, sessions);
   return { session, player };
+}
+
+export async function cleanupFinishedQuiz(code, quizId) {
+  const normalized = code.trim().toUpperCase();
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'sessions', normalized)).catch(() => {});
+    if (quizId) {
+      const qRef = doc(db, 'quizzes', quizId);
+      const qSnap = await getDoc(qRef);
+      if (qSnap.exists()) {
+        const data = qSnap.data();
+        const stripped = (data.questions || []).map((q) => ({ ...q, media: null }));
+        await updateDoc(qRef, { questions: stripped }).catch(() => {});
+      }
+    }
+    return;
+  }
+
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  delete sessions[normalized];
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+
+  if (quizId) {
+    const list = readLocal(LOCAL_QUIZZES_KEY, []);
+    const updated = list.map((q) =>
+      q.id === quizId
+        ? { ...q, questions: (q.questions || []).map((item) => ({ ...item, media: null })) }
+        : q
+    );
+    writeLocal(LOCAL_QUIZZES_KEY, updated);
+  }
 }
 
 export async function updateSession(code, patch) {
