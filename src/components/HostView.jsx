@@ -46,12 +46,12 @@ export default function HostView({ roomCode, onExit }) {
           <span className="craft-badge" style={{ background: 'var(--accent-amber)', fontSize: '0.95rem' }}>
             Room: {session.code}
           </span>
-          <button className="craft-btn" style={{ padding: '6px 12px', fontSize: '0.85rem', background: '#fff' }} onClick={copyInvite}>
+          <button className="craft-btn" style={{ padding: '6px 12px', fontSize: '0.85rem', background: 'var(--bg-card)', color: 'var(--ink)' }} onClick={copyInvite}>
             {copied ? <Check size={15} /> : <Copy size={15} />}
             {copied ? 'Copied Link!' : 'Copy Join Link'}
           </button>
         </div>
-        <button className="craft-btn" style={{ padding: '8px 14px', background: '#fff' }} onClick={onExit}>
+        <button className="craft-btn" style={{ padding: '8px 14px', background: 'var(--bg-card)', color: 'var(--ink)' }} onClick={onExit}>
           <LogOut size={16} /> Exit Host
         </button>
       </div>

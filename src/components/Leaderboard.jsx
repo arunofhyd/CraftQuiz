@@ -28,7 +28,8 @@ export default function Leaderboard({ players = {}, highlightPlayerId = null }) 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              background: isMe ? '#fff6d6' : '#ffffff',
+              background: isMe ? '#fff6d6' : 'var(--bg-card)',
+              color: isMe ? '#1e1b18' : 'var(--ink)',
               borderWidth: isMe ? '2.5px' : '2px',
             }}
           >
