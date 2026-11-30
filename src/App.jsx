@@ -167,7 +167,7 @@ export default function App() {
               className="craft-card"
               style={{
                 padding: '26px',
-                background: '#fffdf7',
+                background: 'var(--bg-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -195,7 +195,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Quiz Library */}
+          {/* Quiz Library (scoped to this computer) */}
           <section>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '14px' }}>Your Quizzes ({quizzes.length})</h2>
             <div

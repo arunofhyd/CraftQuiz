@@ -62,6 +62,16 @@ function writeLocal(key, value) {
   if (channel) channel.postMessage({ key });
 }
 
+export function getHostToken() {
+  const key = 'craftquiz_host_token';
+  let token = localStorage.getItem(key);
+  if (!token) {
+    token = `host-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(key, token);
+  }
+  return token;
+}
+
 export function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -135,22 +145,33 @@ export async function uploadMedia(file) {
 }
 
 export async function listQuizzes() {
+  const myToken = getHostToken();
   if (isFirebaseConfigured && db) {
     const snap = await getDocs(collection(db, 'quizzes'));
-    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const items = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((q) => q.ownerToken === myToken);
     return items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }
   const local = readLocal(LOCAL_QUIZZES_KEY, null);
   if (!local) {
-    writeLocal(LOCAL_QUIZZES_KEY, [SAMPLE_QUIZ]);
-    return [SAMPLE_QUIZ];
+    const seeded = [{ ...SAMPLE_QUIZ, ownerToken: myToken }];
+    writeLocal(LOCAL_QUIZZES_KEY, seeded);
+    return seeded;
   }
-  return local.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return local
+    .filter((q) => !q.ownerToken || q.ownerToken === myToken)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 export async function saveQuiz(quiz) {
   const id = quiz.id || `quiz-${Date.now()}`;
-  const payload = { ...quiz, id, createdAt: quiz.createdAt || Date.now() };
+  const payload = {
+    ...quiz,
+    id,
+    ownerToken: quiz.ownerToken || getHostToken(),
+    createdAt: quiz.createdAt || Date.now(),
+  };
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, 'quizzes', id), payload);
     return payload;

@@ -21,13 +21,13 @@
 }
 
 [data-theme='dark'] {
-  --bg-paper: #161412;
-  --bg-dot: #2b2622;
-  --bg-card: #221f1c;
-  --bg-subtle: #2e2924;
-  --ink: #f7f3eb;
-  --ink-muted: #b0a89f;
-  --border: #f7f3eb;
+  --bg-paper: #141210;
+  --bg-dot: #26221e;
+  --bg-card: #1f1c19;
+  --bg-subtle: #2b2722;
+  --ink: #f5f0e6;
+  --ink-muted: #a69e94;
+  --border: #4a443d;
   --shadow-hard: 4px 4px 0px #000000;
   --shadow-hard-sm: 2px 2px 0px #000000;
   --shadow-hard-lg: 6px 6px 0px #000000;
@@ -104,7 +104,7 @@ h1, h2, h3, .font-display {
   padding: 12px 16px;
   font-family: inherit;
   font-size: 1rem;
-  background: #fff;
+  background: var(--bg-paper);
   color: var(--ink);
   border: 2px solid var(--border);
   border-radius: 12px;
