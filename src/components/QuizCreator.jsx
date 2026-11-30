@@ -200,24 +200,46 @@ export default function QuizCreator({ initialQuiz = null, onSaved, onCancel }) {
             {/* Media Upload */}
             <div style={{ marginBottom: '16px' }}>
               {!q.media ? (
-                <label
-                  className="craft-btn"
-                  style={{
-                    background: 'var(--bg-subtle)',
-                    fontSize: '0.9rem',
-                    padding: '8px 14px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Upload size={16} />
-                  {uploadingIdx === qIdx ? 'Uploading...' : 'Add Image, Audio, or Video'}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                  <label
+                    className="craft-btn"
+                    style={{
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--ink)',
+                      fontSize: '0.9rem',
+                      padding: '8px 14px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Upload size={16} />
+                    {uploadingIdx === qIdx ? 'Compressing...' : 'Upload Image, Audio, or Video'}
+                    <input
+                      type="file"
+                      accept="image/*,audio/*,video/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => handleMediaUpload(qIdx, e.target.files?.[0])}
+                    />
+                  </label>
                   <input
-                    type="file"
-                    accept="image/*,audio/*,video/*"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleMediaUpload(qIdx, e.target.files?.[0])}
+                    className="craft-input"
+                    placeholder="Or paste media URL (.mp3, .mp4, image)"
+                    style={{ flex: 1, minWidth: '220px', padding: '8px 12px', fontSize: '0.9rem' }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = e.currentTarget.value.trim();
+                        if (!val) return;
+                        const lower = val.toLowerCase();
+                        const type = lower.match(/\.(mp3|wav|ogg|m4a|webm)(\?|$)/)
+                          ? 'audio'
+                          : lower.match(/\.(mp4|mov|webm)(\?|$)/)
+                            ? 'video'
+                            : 'image';
+                        updateQuestion(qIdx, { media: { type, url: val, name: 'External URL' } });
+                      }
+                    }}
                   />
-                </label>
+                </div>
               ) : (
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '-8px' }}>

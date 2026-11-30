@@ -1,10 +1,17 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Trophy, Flame } from 'lucide-react';
+import confetti from 'canvas-confetti';
 
 const MEDAL_COLORS = ['#ffb800', '#d9d4cc', '#e08e6d'];
 
 export default function Leaderboard({ players = {}, highlightPlayerId = null }) {
   const sorted = Object.values(players).sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  useEffect(() => {
+    if (sorted.length > 0) {
+      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+    }
+  }, []);
 
   if (sorted.length === 0) {
     return (

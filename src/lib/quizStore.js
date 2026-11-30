@@ -389,6 +389,27 @@ export async function cleanupFinishedQuiz(code, quizId) {
   }
 }
 
+export async function sendReaction(code, emoji, sender) {
+  const normalized = code.trim().toUpperCase();
+  const id = `r-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const payload = { emoji, sender: sender || 'Player', at: Date.now() };
+
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, 'sessions', normalized), {
+      [`reactions.${id}`]: payload,
+    });
+    return;
+  }
+
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  if (!sessions[normalized]) return;
+  sessions[normalized].reactions = {
+    ...(sessions[normalized].reactions || {}),
+    [id]: payload,
+  };
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+}
+
 export async function updateSession(code, patch) {
   const normalized = code.trim().toUpperCase();
   if (isFirebaseConfigured && db) {

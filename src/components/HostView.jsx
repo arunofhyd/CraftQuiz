@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Play, Users, Eye, ArrowRight, Trophy, Copy, Check, LogOut } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Play, Users, Eye, ArrowRight, Trophy, Copy, Check, LogOut, Clock } from 'lucide-react';
 import { subscribeSession, updateSession, cleanupFinishedQuiz } from '../lib/quizStore';
 import MediaBlock from './MediaBlock';
 import Leaderboard from './Leaderboard';
@@ -9,36 +9,47 @@ const OPTION_COLORS = ['#ff5d47', '#ffb800', '#2ec486', '#3a86ff'];
 export default function HostView({ roomCode, onExit }) {
   const [session, setSession] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [floating, setFloating] = useState([]);
+  const seenReactionsRef = useRef(new Set());
+  const mountedAtRef = useRef(Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     const unsub = subscribeSession(roomCode, setSession);
-    const handleExit = async () => {
-    if (session.status === 'finished') {
-      const ok = window.confirm(
-        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
-      );
-      if (!ok) return;
-      await cleanupFinishedQuiz(session.code, session.quizId);
-    }
-    onExit();
-  };
-
-  return () => unsub && unsub();
+    return () => unsub && unsub();
   }, [roomCode]);
 
-  if (!session) {
-    const handleExit = async () => {
-    if (session.status === 'finished') {
-      const ok = window.confirm(
-        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
-      );
-      if (!ok) return;
-      await cleanupFinishedQuiz(session.code, session.quizId);
-    }
-    onExit();
-  };
+  useEffect(() => {
+    const reactions = session?.reactions;
+    if (!reactions) return;
+    const fresh = [];
+    Object.entries(reactions).forEach(([id, item]) => {
+      if (seenReactionsRef.current.has(id)) return;
+      seenReactionsRef.current.add(id);
+      if ((item.at || 0) >= mountedAtRef.current - 4000) {
+        fresh.push({
+          id,
+          emoji: item.emoji,
+          sender: item.sender,
+          left: 12 + Math.random() * 76,
+        });
+      }
+    });
+    if (fresh.length === 0) return;
+    setFloating((prev) => [...prev, ...fresh]);
+    const ids = new Set(fresh.map((f) => f.id));
+    setTimeout(() => {
+      setFloating((prev) => prev.filter((f) => !ids.has(f.id)));
+    }, 2600);
+  }, [session?.reactions]);
 
-  return (
+  if (!session) {
+    return (
       <div className="craft-card" style={{ maxWidth: 520, margin: '40px auto', padding: '32px', textAlign: 'center' }}>
         Loading room <strong>{roomCode}</strong>...
       </div>
@@ -74,9 +85,18 @@ export default function HostView({ roomCode, onExit }) {
 
   return (
     <div style={{ maxWidth: '880px', margin: '0 auto', paddingBottom: '60px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      {floating.map((item) => (
+        <div key={item.id} className="floating-reaction" style={{ left: `${item.left}%` }}>
+          <span style={{ fontSize: '2.3rem', lineHeight: 1 }}>{item.emoji}</span>
+          <span className="craft-badge" style={{ fontSize: '0.7rem', padding: '2px 8px' }}>
+            {item.sender}
+          </span>
+        </div>
+      ))}
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span className="craft-badge" style={{ background: 'var(--accent-amber)', fontSize: '0.95rem' }}>
+          <span className="craft-badge" style={{ background: 'var(--accent-amber)', color: '#1e1b18', fontSize: '0.95rem' }}>
             Room: {session.code}
           </span>
           <button className="craft-btn" style={{ padding: '6px 12px', fontSize: '0.85rem', background: 'var(--bg-card)', color: 'var(--ink)' }} onClick={copyInvite}>
@@ -99,7 +119,7 @@ export default function HostView({ roomCode, onExit }) {
 
           <div
             className="craft-card-sm"
-            style={{ padding: '20px', background: '#faf6ee', marginBottom: '28px', minHeight: '90px' }}
+            style={{ padding: '20px', background: 'var(--bg-subtle)', marginBottom: '28px', minHeight: '90px' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '12px', fontWeight: 700 }}>
               <Users size={18} /> {players.length} {players.length === 1 ? 'Player' : 'Players'} Joined
@@ -109,7 +129,7 @@ export default function HostView({ roomCode, onExit }) {
                 <span style={{ color: 'var(--ink-muted)', fontSize: '0.9rem' }}>Waiting for players...</span>
               ) : (
                 players.map((p) => (
-                  <span key={p.id} className="craft-badge" style={{ background: '#fff', fontSize: '0.9rem' }}>
+                  <span key={p.id} className="craft-badge" style={{ background: 'var(--bg-card)', color: 'var(--ink)', fontSize: '0.9rem' }}>
                     {p.name}
                   </span>
                 ))
@@ -119,12 +139,13 @@ export default function HostView({ roomCode, onExit }) {
 
           <button
             className="craft-btn"
-            style={{ background: 'var(--accent-mint)', fontSize: '1.15rem', padding: '14px 32px' }}
+            style={{ background: 'var(--accent-mint)', color: '#1e1b18', fontSize: '1.15rem', padding: '14px 32px' }}
             onClick={() =>
               updateSession(session.code, {
                 status: 'question',
                 currentIndex: 0,
                 questionStartedAt: Date.now(),
+                reactions: {},
               })
             }
           >
@@ -135,13 +156,31 @@ export default function HostView({ roomCode, onExit }) {
 
       {(session.status === 'question' || session.status === 'reveal') && question && (
         <div className="craft-card" style={{ padding: '28px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
             <span className="craft-badge" style={{ background: 'var(--accent-sky)', color: '#fff' }}>
               Question {qIndex + 1} / {session.questions.length}
             </span>
-            <span className="craft-badge">
-              {answeredCount} / {players.length} answered
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {session.status === 'question' && (() => {
+                const limit = question.timeLimit || 20;
+                const elapsed = session.questionStartedAt ? (now - session.questionStartedAt) / 1000 : 0;
+                const left = Math.max(0, Math.ceil(limit - elapsed));
+                return (
+                  <span
+                    className="craft-badge"
+                    style={{
+                      background: left <= 5 ? '#ffe4e0' : 'var(--accent-amber)',
+                      color: '#1e1b18',
+                    }}
+                  >
+                    <Clock size={14} /> {left}s
+                  </span>
+                );
+              })()}
+              <span className="craft-badge">
+                {answeredCount} / {players.length} answered
+              </span>
+            </div>
           </div>
 
           <h2 style={{ fontSize: '1.7rem', margin: '0 0 12px 0' }}>{question.prompt}</h2>
@@ -159,18 +198,7 @@ export default function HostView({ roomCode, onExit }) {
               const isCorrect = idx === question.correctIndex;
               const votes = players.filter((p) => p.answers?.[qIndex]?.optionIndex === idx).length;
               const dimmed = session.status === 'reveal' && !isCorrect;
-              const handleExit = async () => {
-    if (session.status === 'finished') {
-      const ok = window.confirm(
-        'Exiting will delete all uploaded media for this quiz to save storage. You will need to re-upload them if you host this quiz again. Continue?'
-      );
-      if (!ok) return;
-      await cleanupFinishedQuiz(session.code, session.quizId);
-    }
-    onExit();
-  };
-
-  return (
+              return (
                 <div
                   key={idx}
                   className="craft-card-sm"
@@ -200,15 +228,24 @@ export default function HostView({ roomCode, onExit }) {
             {session.status === 'question' ? (
               <button
                 className="craft-btn"
-                style={{ background: 'var(--accent-amber)' }}
+                style={{
+                  background:
+                    players.length > 0 && answeredCount === players.length
+                      ? 'var(--accent-mint)'
+                      : 'var(--accent-amber)',
+                  color: '#1e1b18',
+                }}
                 onClick={() => updateSession(session.code, { status: 'reveal' })}
               >
-                <Eye size={18} /> Reveal Answer
+                <Eye size={18} />
+                {players.length > 0 && answeredCount === players.length
+                  ? 'All Answered! Reveal'
+                  : 'Reveal Answer'}
               </button>
             ) : (
               <button
                 className="craft-btn"
-                style={{ background: 'var(--accent-mint)' }}
+                style={{ background: 'var(--accent-mint)', color: '#1e1b18' }}
                 onClick={() => {
                   if (isLast) {
                     updateSession(session.code, { status: 'finished' });
@@ -217,6 +254,7 @@ export default function HostView({ roomCode, onExit }) {
                       status: 'question',
                       currentIndex: qIndex + 1,
                       questionStartedAt: Date.now(),
+                      reactions: {},
                     });
                   }
                 }}
@@ -232,7 +270,7 @@ export default function HostView({ roomCode, onExit }) {
       {session.status === 'finished' && (
         <div className="craft-card" style={{ padding: '32px' }}>
           <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-            <span className="craft-badge" style={{ background: 'var(--accent-amber)', marginBottom: '8px' }}>
+            <span className="craft-badge" style={{ background: 'var(--accent-amber)', color: '#1e1b18', marginBottom: '8px' }}>
               Quiz Complete!
             </span>
             <h1 style={{ fontSize: '2.2rem', margin: '8px 0' }}>Final Leaderboard</h1>

@@ -126,4 +126,36 @@ h1, h2, h3, .font-display {
   border: 2px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg-subtle);
+  color: var(--ink);
+}
+
+@keyframes floatUpReaction {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-20px) scale(1.1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-220px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-280px) scale(0.9);
+  }
+}
+
+.floating-reaction {
+  position: fixed;
+  bottom: 24px;
+  z-index: 9000;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  animation: floatUpReaction 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

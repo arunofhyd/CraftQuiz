@@ -32,6 +32,17 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const codeParam = params.get('code');
     if (codeParam) setJoinCode(codeParam.toUpperCase());
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('craftquiz_active_player') || 'null');
+      if (saved?.roomCode && saved?.playerId) {
+        setRoomCode(saved.roomCode);
+        setPlayerId(saved.playerId);
+        setView('play');
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   const handleHost = async (quiz) => {
@@ -50,6 +61,10 @@ export default function App() {
     setJoining(true);
     try {
       const { session, player } = await joinSession(joinCode, nickname);
+      sessionStorage.setItem(
+        'craftquiz_active_player',
+        JSON.stringify({ roomCode: session.code, playerId: player.id })
+      );
       setRoomCode(session.code);
       setPlayerId(player.id);
       setView('play');
@@ -260,7 +275,14 @@ export default function App() {
       {view === 'host' && <HostView roomCode={roomCode} onExit={() => setView('home')} />}
 
       {view === 'play' && (
-        <PlayerView roomCode={roomCode} playerId={playerId} onExit={() => setView('home')} />
+        <PlayerView
+          roomCode={roomCode}
+          playerId={playerId}
+          onExit={() => {
+            sessionStorage.removeItem('craftquiz_active_player');
+            setView('home');
+          }}
+        />
       )}
 
       <footer
