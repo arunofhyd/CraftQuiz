@@ -1,0 +1,282 @@
+import {
+  collection,
+  doc,
+  setDoc,
+  getDoc,
+  getDocs,
+  deleteDoc,
+  onSnapshot,
+  updateDoc,
+} from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage, isFirebaseConfigured } from './firebase';
+
+const LOCAL_QUIZZES_KEY = 'craftquiz_quizzes_v1';
+const LOCAL_SESSIONS_KEY = 'craftquiz_sessions_v1';
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('craftquiz_sync') : null;
+
+const SAMPLE_QUIZ = {
+  id: 'demo-studio-101',
+  title: 'Office Studio Warmup',
+  description: 'A quick 3-question sample quiz to test CraftQuiz right away.',
+  createdAt: Date.now(),
+  questions: [
+    {
+      id: 'q1',
+      prompt: 'Which tool is famous for crashing right before an all-hands?',
+      options: ['CraftQuiz', 'Slido', 'Notepad', 'Carrier Pigeon'],
+      correctIndex: 1,
+      timeLimit: 20,
+      media: null,
+    },
+    {
+      id: 'q2',
+      prompt: 'What is the best snack for a Friday afternoon quiz?',
+      options: ['Samosas', 'Cold Pizza', 'Filter Coffee', 'All of the above'],
+      correctIndex: 3,
+      timeLimit: 20,
+      media: null,
+    },
+    {
+      id: 'q3',
+      prompt: 'True or False: You can drop images, audio, and video into CraftQuiz.',
+      options: ['True — all three!', 'False — text only'],
+      correctIndex: 0,
+      timeLimit: 15,
+      media: null,
+    },
+  ],
+};
+
+function readLocal(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+  if (channel) channel.postMessage({ key });
+}
+
+export function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i += 1) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+export async function uploadMedia(file) {
+  if (!file) return null;
+  const kind = file.type.startsWith('image/')
+    ? 'image'
+    : file.type.startsWith('audio/')
+      ? 'audio'
+      : file.type.startsWith('video/')
+        ? 'video'
+        : null;
+
+  if (!kind) throw new Error('Unsupported file type. Use image, audio, or video.');
+
+  // Convert to Data URL so it works without Firebase Storage (Blaze plan)
+  if (isFirebaseConfigured && file.size > 700 * 1024) {
+    throw new Error(
+      'File is over 700 KB (Firestore limit without Storage). Use a smaller file or paste a media URL instead.'
+    );
+  }
+
+  const url = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+  return { type: kind, url, name: file.name };
+}
+
+export async function listQuizzes() {
+  if (isFirebaseConfigured && db) {
+    const snap = await getDocs(collection(db, 'quizzes'));
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+  const local = readLocal(LOCAL_QUIZZES_KEY, null);
+  if (!local) {
+    writeLocal(LOCAL_QUIZZES_KEY, [SAMPLE_QUIZ]);
+    return [SAMPLE_QUIZ];
+  }
+  return local.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function saveQuiz(quiz) {
+  const id = quiz.id || `quiz-${Date.now()}`;
+  const payload = { ...quiz, id, createdAt: quiz.createdAt || Date.now() };
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, 'quizzes', id), payload);
+    return payload;
+  }
+  const list = await listQuizzes();
+  const idx = list.findIndex((q) => q.id === id);
+  if (idx >= 0) list[idx] = payload;
+  else list.unshift(payload);
+  writeLocal(LOCAL_QUIZZES_KEY, list);
+  return payload;
+}
+
+export async function deleteQuiz(id) {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'quizzes', id));
+    return;
+  }
+  const list = await listQuizzes();
+  writeLocal(
+    LOCAL_QUIZZES_KEY,
+    list.filter((q) => q.id !== id)
+  );
+}
+
+export async function createSession(quiz) {
+  const code = generateRoomCode();
+  const session = {
+    code,
+    quizId: quiz.id,
+    quizTitle: quiz.title,
+    questions: quiz.questions,
+    status: 'lobby', // lobby | question | reveal | leaderboard | finished
+    currentIndex: 0,
+    questionStartedAt: null,
+    players: {},
+    createdAt: Date.now(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, 'sessions', code), session);
+    return session;
+  }
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  sessions[code] = session;
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+  return session;
+}
+
+export async function getSession(code) {
+  const normalized = code.trim().toUpperCase();
+  if (isFirebaseConfigured && db) {
+    const snap = await getDoc(doc(db, 'sessions', normalized));
+    return snap.exists() ? snap.data() : null;
+  }
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  return sessions[normalized] || null;
+}
+
+export function subscribeSession(code, callback) {
+  const normalized = code.trim().toUpperCase();
+  if (isFirebaseConfigured && db) {
+    return onSnapshot(doc(db, 'sessions', normalized), (snap) => {
+      callback(snap.exists() ? snap.data() : null);
+    });
+  }
+
+  const emit = () => {
+    const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+    callback(sessions[normalized] || null);
+  };
+  emit();
+
+  const onStorage = (e) => {
+    if (e.key === LOCAL_SESSIONS_KEY) emit();
+  };
+  const onMsg = () => emit();
+  window.addEventListener('storage', onStorage);
+  if (channel) channel.addEventListener('message', onMsg);
+  const timer = setInterval(emit, 1200);
+
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    if (channel) channel.removeEventListener('message', onMsg);
+    clearInterval(timer);
+  };
+}
+
+export async function joinSession(code, playerName) {
+  const normalized = code.trim().toUpperCase();
+  const playerId = `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const player = {
+    id: playerId,
+    name: playerName.trim(),
+    score: 0,
+    streak: 0,
+    answers: {},
+    joinedAt: Date.now(),
+  };
+
+  if (isFirebaseConfigured && db) {
+    const refDoc = doc(db, 'sessions', normalized);
+    const snap = await getDoc(refDoc);
+    if (!snap.exists()) throw new Error('Room not found. Check the code!');
+    await updateDoc(refDoc, { [`players.${playerId}`]: player });
+    return { session: snap.data(), player };
+  }
+
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  const session = sessions[normalized];
+  if (!session) throw new Error('Room not found. Check the code!');
+  session.players[playerId] = player;
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+  return { session, player };
+}
+
+export async function updateSession(code, patch) {
+  const normalized = code.trim().toUpperCase();
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, 'sessions', normalized), patch);
+    return;
+  }
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  if (!sessions[normalized]) return;
+  sessions[normalized] = { ...sessions[normalized], ...patch };
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+}
+
+export async function submitAnswer(code, playerId, questionIndex, optionIndex, timeTakenMs) {
+  const normalized = code.trim().toUpperCase();
+  const session = await getSession(normalized);
+  if (!session) return;
+  const question = session.questions[questionIndex];
+  const player = session.players[playerId];
+  if (!question || !player) return;
+  if (player.answers && player.answers[questionIndex] !== undefined) return;
+
+  const isCorrect = optionIndex === question.correctIndex;
+  const maxTimeMs = (question.timeLimit || 20) * 1000;
+  const speedBonus = isCorrect ? Math.max(0, Math.round((1 - timeTakenMs / maxTimeMs) * 500)) : 0;
+  const points = isCorrect ? 500 + speedBonus : 0;
+  const newStreak = isCorrect ? (player.streak || 0) + 1 : 0;
+
+  const updatedPlayer = {
+    ...player,
+    score: (player.score || 0) + points,
+    streak: newStreak,
+    answers: {
+      ...(player.answers || {}),
+      [questionIndex]: { optionIndex, isCorrect, points, timeTakenMs },
+    },
+  };
+
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, 'sessions', normalized), {
+      [`players.${playerId}`]: updatedPlayer,
+    });
+    return;
+  }
+
+  const sessions = readLocal(LOCAL_SESSIONS_KEY, {});
+  if (!sessions[normalized]) return;
+  sessions[normalized].players[playerId] = updatedPlayer;
+  writeLocal(LOCAL_SESSIONS_KEY, sessions);
+}
